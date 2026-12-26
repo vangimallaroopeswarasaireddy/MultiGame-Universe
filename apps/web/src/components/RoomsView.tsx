@@ -672,12 +672,17 @@ export function RoomsView({
               Quick match (public matchmaking)
             </h2>
             <p className="text-xs text-[#9AA7BC]">
-              Joins an open public room automatically or opens a fresh lobby for one of 5 online-authoritative games.
+              Joins an open public room automatically or opens a fresh lobby for one of{' '}
+              {ONLINE_SUPPORTED_SLUGS.length} online-authoritative games.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {ONLINE_SUPPORTED_SLUGS.map((slug) => {
-              const label = games.find((g) => g.slug === slug)?.name ?? slug;
+              const fallbackLabel = slug
+                .split('-')
+                .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+                .join(' ');
+              const label = games.find((g) => g.slug === slug)?.name ?? fallbackLabel;
               return (
                 <Button
                   key={slug}
