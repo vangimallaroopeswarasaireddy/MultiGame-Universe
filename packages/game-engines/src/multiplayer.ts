@@ -29,6 +29,21 @@ import {
   QUIZ_QUESTION_BANK,
   type QuizQuestion,
 } from './quiz';
+import {
+  createCarromState,
+  launchCarromShot,
+  positionCarromStriker,
+  stepCarromPhysics,
+  type CarromDiscKind,
+  type CarromState,
+} from './carrom';
+import {
+  createPoolState,
+  placeCueBall,
+  shootPoolCue,
+  stepPoolPhysics,
+  type PoolState,
+} from './pool';
 
 export const ONLINE_SUPPORTED_SLUGS = [
   'tic-tac-toe',
@@ -36,6 +51,8 @@ export const ONLINE_SUPPORTED_SLUGS = [
   'ludo',
   'prism-cards',
   'quiz',
+  'carrom',
+  'pool',
 ] as const;
 
 export type OnlineGameSlug = (typeof ONLINE_SUPPORTED_SLUGS)[number];
@@ -98,12 +115,32 @@ export interface OnlineQuizMatchState {
   isDraw: boolean;
 }
 
+export interface OnlineCarromMatchState {
+  kind: 'carrom';
+  players: OnlinePlayerSlot[];
+  carrom: CarromState;
+  phase: 'playing' | 'finished';
+  winnerPlayerId: string | null;
+  isDraw: boolean;
+}
+
+export interface OnlinePoolMatchState {
+  kind: 'pool';
+  players: OnlinePlayerSlot[];
+  pool: PoolState;
+  phase: 'playing' | 'finished';
+  winnerPlayerId: string | null;
+  isDraw: boolean;
+}
+
 export type AnyOnlineMatchState =
   | TicTacToeState
   | OnlineChessMatchState
   | OnlineLudoMatchState
   | OnlinePrismMatchState
-  | OnlineQuizMatchState;
+  | OnlineQuizMatchState
+  | OnlineCarromMatchState
+  | OnlinePoolMatchState;
 
 export interface OnlineActionResult {
   valid: true;
@@ -194,6 +231,40 @@ export function createOnlineMatchState(
       kind: 'prism-cards',
       players: [...slots],
       prism,
+      phase: 'playing',
+      winnerPlayerId: null,
+      isDraw: false,
+    };
+  }
+
+  if (slug === 'carrom') {
+    if (slots.length !== 2) {
+      throw new Error('Carrom requires exactly 2 players in the room.');
+    }
+    return {
+      kind: 'carrom',
+      players: [...slots],
+      carrom: {
+        ...createCarromState(),
+        lastMessage: `${slots[0].displayName} (White) — position striker & shoot!`,
+      },
+      phase: 'playing',
+      winnerPlayerId: null,
+      isDraw: false,
+    };
+  }
+
+  if (slug === 'pool') {
+    if (slots.length !== 2) {
+      throw new Error('Pool requires exactly 2 players in the room.');
+    }
+    return {
+      kind: 'pool',
+      players: [...slots],
+      pool: {
+        ...createPoolState(),
+        lastMessage: `${slots[0].displayName} — aim & break!`,
+      },
       phase: 'playing',
       winnerPlayerId: null,
       isDraw: false,
@@ -450,6 +521,175 @@ export function applyOnlineMatchAction(
       },
       finished,
       winnerUserId: nextPrism.winnerId,
+      isDraw: false,
+    };
+  }
+
+  if (slug === 'carrom') {
+    const state = rawState as OnlineCarromMatchState;
+    if (state.phase === 'finished') {
+      return { valid: false, reason: 'This Carrom match is already finished.' };
+    }
+    const activeSlot = state.players[state.carrom.turn];
+    if (!activeSlot || activeSlot.playerId !== actorUserId) {
+      return { valid: false, reason: 'It is not your turn.' };
+    }
+
+    if (action['type'] === 'position_striker') {
+      const strikerX =
+        typeof action['strikerX'] === 'number' && Number.isFinite(action['strikerX'])
+          ? action['strikerX']
+          : state.carrom.strikerX;
+      return {
+        valid: true,
+        nextState: {
+          ...state,
+          carrom: positionCarromStriker(state.carrom, strikerX),
+        },
+        finished: false,
+        winnerUserId: null,
+        isDraw: false,
+      };
+    }
+
+    if (action['type'] !== 'shoot') {
+      return { valid: false, reason: 'Unsupported Carrom action.' };
+    }
+
+    const angleRad = action['angleRad'];
+    const power = action['power'];
+    if (
+      typeof angleRad !== 'number' ||
+      !Number.isFinite(angleRad) ||
+      typeof power !== 'number' ||
+      !Number.isFinite(power)
+    ) {
+      return { valid: false, reason: 'Shot requires valid angleRad and power.' };
+    }
+
+    const clampedPower = Math.max(0.08, Math.min(1, power));
+    let sim = state.carrom;
+    if (typeof action['strikerX'] === 'number' && Number.isFinite(action['strikerX'])) {
+      sim = positionCarromStriker(sim, action['strikerX']);
+    }
+    sim = launchCarromShot(sim, angleRad, clampedPower);
+
+    // Deterministic server-authoritative fixed-step physics simulation
+    const pocketed: CarromDiscKind[] = [];
+    for (let tick = 0; tick < 900 && sim.phase === 'moving'; tick += 1) {
+      sim = stepCarromPhysics(sim, 0.02, pocketed);
+    }
+
+    const finished = sim.phase === 'finished';
+    const isDraw = finished && sim.winner === 'draw';
+    const winnerPlayerId =
+      finished && (sim.winner === 0 || sim.winner === 1)
+        ? state.players[sim.winner]?.playerId ?? null
+        : null;
+
+    return {
+      valid: true,
+      nextState: {
+        ...state,
+        carrom: sim,
+        phase: finished ? 'finished' : 'playing',
+        winnerPlayerId,
+        isDraw,
+      },
+      finished,
+      winnerUserId: winnerPlayerId,
+      isDraw,
+    };
+  }
+
+  if (slug === 'pool') {
+    const state = rawState as OnlinePoolMatchState;
+    if (state.phase === 'finished') {
+      return { valid: false, reason: 'This Pool match is already finished.' };
+    }
+    const activeSlot = state.players[state.pool.turn];
+    if (!activeSlot || activeSlot.playerId !== actorUserId) {
+      return { valid: false, reason: 'It is not your turn.' };
+    }
+
+    if (action['type'] === 'place_cue') {
+      const x = action['x'];
+      const y = action['y'];
+      if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) {
+        return { valid: false, reason: 'Invalid cue ball coordinates.' };
+      }
+      if (!state.pool.ballInHand) {
+        return { valid: false, reason: 'Ball-in-hand is not active.' };
+      }
+      return {
+        valid: true,
+        nextState: {
+          ...state,
+          pool: placeCueBall(state.pool, x, y),
+        },
+        finished: false,
+        winnerUserId: null,
+        isDraw: false,
+      };
+    }
+
+    if (action['type'] !== 'shoot') {
+      return { valid: false, reason: 'Unsupported Pool action.' };
+    }
+
+    const angleRad = action['angleRad'];
+    const power = action['power'];
+    if (
+      typeof angleRad !== 'number' ||
+      !Number.isFinite(angleRad) ||
+      typeof power !== 'number' ||
+      !Number.isFinite(power)
+    ) {
+      return { valid: false, reason: 'Shot requires valid angleRad and power.' };
+    }
+
+    const clampedPower = Math.max(0.08, Math.min(1, power));
+    let sim = state.pool;
+    const cuePlace = action['cuePlace'] as { x?: unknown; y?: unknown } | undefined;
+    if (
+      sim.ballInHand &&
+      cuePlace &&
+      typeof cuePlace.x === 'number' &&
+      Number.isFinite(cuePlace.x) &&
+      typeof cuePlace.y === 'number' &&
+      Number.isFinite(cuePlace.y)
+    ) {
+      sim = placeCueBall(sim, cuePlace.x, cuePlace.y);
+    }
+
+    sim = shootPoolCue(sim, angleRad, clampedPower);
+
+    // Deterministic server-authoritative fixed-step physics simulation
+    const tracker: { pocketed: number[]; firstHit: number | null } = {
+      pocketed: [],
+      firstHit: null,
+    };
+    for (let tick = 0; tick < 900 && sim.phase === 'moving'; tick += 1) {
+      sim = stepPoolPhysics(sim, 0.02, tracker);
+    }
+
+    const finished = sim.phase === 'finished';
+    const winnerPlayerId =
+      finished && (sim.winner === 0 || sim.winner === 1)
+        ? state.players[sim.winner]?.playerId ?? null
+        : null;
+
+    return {
+      valid: true,
+      nextState: {
+        ...state,
+        pool: sim,
+        phase: finished ? 'finished' : 'playing',
+        winnerPlayerId,
+        isDraw: false,
+      },
+      finished,
+      winnerUserId: winnerPlayerId,
       isDraw: false,
     };
   }

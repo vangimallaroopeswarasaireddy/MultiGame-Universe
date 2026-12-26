@@ -2,12 +2,19 @@ import { useMemo, useState } from 'react';
 import { Dices, Flag, Handshake, Play, Sparkles } from 'lucide-react';
 import {
   canPlayPrismCard,
+  CARROM_BOARD_SIZE,
   generateLegalChessMoves,
+  getCarromPockets,
   getLegalLudoTokens,
   getLudoTrackSquare,
+  getPoolPockets,
+  POOL_HEIGHT,
+  POOL_WIDTH,
   type ChessPiece,
+  type OnlineCarromMatchState,
   type OnlineChessMatchState,
   type OnlineLudoMatchState,
+  type OnlinePoolMatchState,
   type PrismCard,
   type PrismSuit,
 } from '@multigame/game-engines';
@@ -109,6 +116,11 @@ export function OnlineMatchBoard({
 }: OnlineMatchBoardProps) {
   const [selectedSq, setSelectedSq] = useState<number | null>(null);
   const [wildSuit, setWildSuit] = useState<PrismSuit>('sapphire');
+  const [carromStrikerX, setCarromStrikerX] = useState<number>(CARROM_BOARD_SIZE / 2);
+  const [carromAngleDeg, setCarromAngleDeg] = useState<number>(-90);
+  const [carromPower, setCarromPower] = useState<number>(0.8);
+  const [poolAngleDeg, setPoolAngleDeg] = useState<number>(0);
+  const [poolPower, setPoolPower] = useState<number>(0.82);
 
   const chessState = match.gameSlug === 'chess' ? (match.state as OnlineChessMatchState) : null;
   const chessLegal = useMemo(
@@ -563,6 +575,257 @@ export function OnlineMatchBoard({
                 )}
               </div>
             )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (match.gameSlug === 'carrom') {
+    const state = match.state as OnlineCarromMatchState;
+    const activeSlot = state.players[state.carrom.turn];
+    const isMyTurn = match.status === 'active' && activeSlot?.playerId === userId;
+    const pockets = getCarromPockets();
+    const winner = state.players.find((p) => p.playerId === state.winnerPlayerId);
+    const strikerY = state.carrom.turn === 0 ? CARROM_BOARD_SIZE - 102 : 102;
+    const aimRad = (carromAngleDeg * Math.PI) / 180;
+
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#F5F7FF]">
+              {state.phase === 'finished'
+                ? state.isDraw
+                  ? 'Carrom ended in a draw!'
+                  : `${winner?.displayName ?? 'Player'} wins Carrom!`
+                : state.carrom.lastMessage}
+            </p>
+            <p className="text-xs text-[#9AA7BC]">
+              {state.players[0]?.displayName} (White): {state.carrom.scores[0]} ·{' '}
+              {state.players[1]?.displayName} (Black): {state.carrom.scores[1]} ·
+              Server-authoritative physics
+            </p>
+          </div>
+          {isHost && state.phase === 'finished' && (
+            <Button size="sm" onClick={onRematch}>
+              <Play className="h-3.5 w-3.5" />
+              <span>Start rematch</span>
+            </Button>
+          )}
+        </div>
+
+        <svg
+          viewBox={`0 0 ${CARROM_BOARD_SIZE} ${CARROM_BOARD_SIZE}`}
+          className="mx-auto w-full max-w-[380px] rounded-2xl border-8 border-[#3B2314] bg-[#C59A62]"
+        >
+          {pockets.map((p, idx) => (
+            <circle key={idx} cx={p.x} cy={p.y} r={24} fill="#05070D" />
+          ))}
+          <circle
+            cx={CARROM_BOARD_SIZE / 2}
+            cy={CARROM_BOARD_SIZE / 2}
+            r={62}
+            fill="none"
+            stroke="#5A371E"
+            strokeWidth={2}
+            opacity={0.5}
+          />
+          {state.carrom.discs
+            .filter((d) => !d.pocketed)
+            .map((d) => (
+              <circle
+                key={d.id}
+                cx={d.kind === 'striker' && isMyTurn ? carromStrikerX : d.x}
+                cy={d.kind === 'striker' ? strikerY : d.y}
+                r={d.radius}
+                fill={
+                  d.kind === 'white'
+                    ? '#F5F7FF'
+                    : d.kind === 'black'
+                      ? '#1E293B'
+                      : d.kind === 'queen'
+                        ? '#EF4444'
+                        : '#36D9E8'
+                }
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth={1.5}
+              />
+            ))}
+          {isMyTurn && (
+            <line
+              x1={carromStrikerX}
+              y1={strikerY}
+              x2={carromStrikerX + Math.cos(aimRad) * 95 * carromPower}
+              y2={strikerY + Math.sin(aimRad) * 95 * carromPower}
+              stroke="#F5B841"
+              strokeWidth={3}
+              strokeDasharray="6 4"
+            />
+          )}
+        </svg>
+
+        {isMyTurn && (
+          <div className="mx-auto flex max-w-md flex-col gap-3 rounded-xl border border-white/10 bg-[#080B14] p-4 text-xs text-[#9AA7BC]">
+            <label className="flex items-center justify-between gap-3">
+              <span>Striker X</span>
+              <input
+                type="range"
+                min={115}
+                max={CARROM_BOARD_SIZE - 115}
+                value={carromStrikerX}
+                onChange={(e) => setCarromStrikerX(Number(e.target.value))}
+                className="flex-1 accent-[#36D9E8]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span>Aim ({carromAngleDeg}°)</span>
+              <input
+                type="range"
+                min={-175}
+                max={175}
+                value={carromAngleDeg}
+                onChange={(e) => setCarromAngleDeg(Number(e.target.value))}
+                className="flex-1 accent-[#7657FF]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span>Power ({Math.round(carromPower * 100)}%)</span>
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={carromPower}
+                onChange={(e) => setCarromPower(Number(e.target.value))}
+                className="flex-1 accent-[#28C98A]"
+              />
+            </label>
+            <Button
+              size="sm"
+              onClick={() =>
+                onAction({
+                  type: 'shoot',
+                  strikerX: carromStrikerX,
+                  angleRad: aimRad,
+                  power: carromPower,
+                })
+              }
+            >
+              Shoot striker
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (match.gameSlug === 'pool') {
+    const state = match.state as OnlinePoolMatchState;
+    const activeSlot = state.players[state.pool.turn];
+    const isMyTurn = match.status === 'active' && activeSlot?.playerId === userId;
+    const pockets = getPoolPockets();
+    const cue = state.pool.balls.find((b) => b.number === 0 && !b.pocketed);
+    const winner = state.players.find((p) => p.playerId === state.winnerPlayerId);
+    const aimRad = (poolAngleDeg * Math.PI) / 180;
+    const ballFill = (n: number) => {
+      if (n === 0) return '#FFFFFF';
+      if (n === 8) return '#111827';
+      const palette = ['#F59E0B', '#2563EB', '#DC2626', '#7C3AED', '#EA580C', '#059669', '#991B1B'];
+      return palette[(n - 1) % palette.length];
+    };
+
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#F5F7FF]">
+              {state.phase === 'finished'
+                ? `${winner?.displayName ?? 'Player'} wins 8-Ball Pool!`
+                : state.pool.lastMessage}
+            </p>
+            <p className="text-xs text-[#9AA7BC]">
+              Turn: {activeSlot?.displayName ?? 'Player'} · Server-authoritative physics
+            </p>
+          </div>
+          {isHost && state.phase === 'finished' && (
+            <Button size="sm" onClick={onRematch}>
+              <Play className="h-3.5 w-3.5" />
+              <span>Start rematch</span>
+            </Button>
+          )}
+        </div>
+
+        <svg
+          viewBox={`0 0 ${POOL_WIDTH} ${POOL_HEIGHT}`}
+          className="mx-auto w-full max-w-[540px] rounded-2xl border-8 border-[#3B2314] bg-[#0F6B4B]"
+        >
+          {pockets.map((p, idx) => (
+            <circle key={idx} cx={p.x} cy={p.y} r={20} fill="#05070D" />
+          ))}
+          {state.pool.balls
+            .filter((b) => !b.pocketed)
+            .map((b) => (
+              <circle
+                key={b.number}
+                cx={b.x}
+                cy={b.y}
+                r={b.radius}
+                fill={ballFill(b.number)}
+                stroke={b.number >= 9 ? '#FFFFFF' : 'rgba(255,255,255,0.45)'}
+                strokeWidth={b.number >= 9 ? 3 : 1}
+              />
+            ))}
+          {isMyTurn && cue && (
+            <line
+              x1={cue.x}
+              y1={cue.y}
+              x2={cue.x + Math.cos(aimRad) * 115 * poolPower}
+              y2={cue.y + Math.sin(aimRad) * 115 * poolPower}
+              stroke="#36D9E8"
+              strokeWidth={3}
+              strokeDasharray="6 4"
+            />
+          )}
+        </svg>
+
+        {isMyTurn && (
+          <div className="mx-auto flex max-w-md flex-col gap-3 rounded-xl border border-white/10 bg-[#080B14] p-4 text-xs text-[#9AA7BC]">
+            <label className="flex items-center justify-between gap-3">
+              <span>Aim ({poolAngleDeg}°)</span>
+              <input
+                type="range"
+                min={-180}
+                max={180}
+                value={poolAngleDeg}
+                onChange={(e) => setPoolAngleDeg(Number(e.target.value))}
+                className="flex-1 accent-[#36D9E8]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span>Power ({Math.round(poolPower * 100)}%)</span>
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={poolPower}
+                onChange={(e) => setPoolPower(Number(e.target.value))}
+                className="flex-1 accent-[#28C98A]"
+              />
+            </label>
+            <Button
+              size="sm"
+              onClick={() =>
+                onAction({
+                  type: 'shoot',
+                  angleRad: aimRad,
+                  power: poolPower,
+                })
+              }
+            >
+              Shoot cue ball
+            </Button>
           </div>
         )}
       </div>

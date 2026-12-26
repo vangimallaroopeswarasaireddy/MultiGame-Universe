@@ -139,7 +139,10 @@ export class MatchesService {
       );
     }
     if (
-      (room.game.slug === 'tic-tac-toe' || room.game.slug === 'chess') &&
+      (room.game.slug === 'tic-tac-toe' ||
+        room.game.slug === 'chess' ||
+        room.game.slug === 'carrom' ||
+        room.game.slug === 'pool') &&
       room.players.length !== 2
     ) {
       throw new ConflictException(`${room.game.name} requires exactly 2 players.`);

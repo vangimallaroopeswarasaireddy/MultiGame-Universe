@@ -175,7 +175,10 @@ export class RoomsService {
     }
 
     const maxPlayers =
-      game.slug === 'chess' || game.slug === 'tic-tac-toe'
+      game.slug === 'chess' ||
+      game.slug === 'tic-tac-toe' ||
+      game.slug === 'carrom' ||
+      game.slug === 'pool'
         ? 2
         : Math.max(2, Math.min(game.maxPlayers, 4));
 

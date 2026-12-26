@@ -51,7 +51,7 @@ Base prefix: `/api/v1`.
 - `GET /api/v1/rooms/:idOrCode/match` — Latest server-authoritative match state, sanitized per viewer (auth required).
 - `POST /api/v1/rooms/:idOrCode/join`, `/leave`, `/ready` — Room seat management (auth required).
 
-Online server-authoritative engines: **`tic-tac-toe`**, **`chess`**, **`ludo`**, **`prism-cards`**, **`quiz`**.
+Online server-authoritative engines (**7/7 competitive games**): **`tic-tac-toe`**, **`chess`**, **`ludo`**, **`prism-cards`**, **`quiz`**, **`carrom`**, **`pool`**.
 
 ### Administration (`ADMIN` role required)
 - `GET /api/v1/admin/overview` — Platform stats (incl. `openReports`), recent accounts (incl. `isActive`), and audit logs.

@@ -5,8 +5,10 @@ import {
   isOnlineMultiplayerSupported,
   ONLINE_SUPPORTED_SLUGS,
   sanitizeOnlineMatchStateForViewer,
+  type OnlineCarromMatchState,
   type OnlineChessMatchState,
   type OnlineLudoMatchState,
+  type OnlinePoolMatchState,
   type OnlinePrismMatchState,
   type OnlineQuizMatchState,
 } from '@multigame/game-engines';
@@ -15,15 +17,19 @@ const P1 = { playerId: 'u-1', seatIndex: 0, displayName: 'Rohan' };
 const P2 = { playerId: 'u-2', seatIndex: 1, displayName: 'Sai' };
 
 describe('Online multiplayer engines (Batch D)', () => {
-  it('registers all 5 server-authoritative online games', () => {
+  it('registers all 7 server-authoritative online games', () => {
     expect(ONLINE_SUPPORTED_SLUGS).toEqual([
       'tic-tac-toe',
       'chess',
       'ludo',
       'prism-cards',
       'quiz',
+      'carrom',
+      'pool',
     ]);
     expect(isOnlineMultiplayerSupported('chess')).toBe(true);
+    expect(isOnlineMultiplayerSupported('carrom')).toBe(true);
+    expect(isOnlineMultiplayerSupported('pool')).toBe(true);
     expect(isOnlineMultiplayerSupported('snake')).toBe(false);
   });
 
@@ -210,5 +216,74 @@ describe('Online multiplayer engines (Batch D)', () => {
     if (nextQ.valid) {
       expect((nextQ.nextState as OnlineQuizMatchState).currentIndex).toBe(1);
     }
+  });
+
+  it('simulates Carrom shots deterministically server-side and enforces turns', () => {
+    const start = createOnlineMatchState('carrom', [P1, P2]) as OnlineCarromMatchState;
+
+    const wrongTurn = applyOnlineMatchAction('carrom', start, P2.playerId, {
+      type: 'shoot',
+      angleRad: Math.PI / 2,
+      power: 0.7,
+    });
+    expect(wrongTurn.valid).toBe(false);
+
+    const invalidPayload = applyOnlineMatchAction('carrom', start, P1.playerId, {
+      type: 'shoot',
+      angleRad: 'bad',
+      power: 0.7,
+    });
+    expect(invalidPayload.valid).toBe(false);
+
+    const shot = applyOnlineMatchAction('carrom', start, P1.playerId, {
+      type: 'shoot',
+      strikerX: 300,
+      angleRad: -Math.PI / 2,
+      power: 0.85,
+    });
+    expect(shot.valid).toBe(true);
+    if (!shot.valid) return;
+    const after = shot.nextState as OnlineCarromMatchState;
+    expect(after.carrom.phase).not.toBe('moving');
+    const queenBefore = start.carrom.discs.find((d) => d.kind === 'queen')!;
+    const queenAfter = after.carrom.discs.find((d) => d.kind === 'queen')!;
+    const moved =
+      queenAfter.pocketed ||
+      Math.hypot(queenAfter.x - queenBefore.x, queenAfter.y - queenBefore.y) > 1;
+    expect(moved).toBe(true);
+  });
+
+  it('simulates Pool breaks deterministically server-side and guards ball-in-hand', () => {
+    const start = createOnlineMatchState('pool', [P1, P2]) as OnlinePoolMatchState;
+
+    const illegalPlace = applyOnlineMatchAction('pool', start, P1.playerId, {
+      type: 'place_cue',
+      x: 200,
+      y: 200,
+    });
+    expect(illegalPlace.valid).toBe(false);
+
+    const wrongTurn = applyOnlineMatchAction('pool', start, P2.playerId, {
+      type: 'shoot',
+      angleRad: 0,
+      power: 0.9,
+    });
+    expect(wrongTurn.valid).toBe(false);
+
+    const breakShot = applyOnlineMatchAction('pool', start, P1.playerId, {
+      type: 'shoot',
+      angleRad: 0,
+      power: 0.95,
+    });
+    expect(breakShot.valid).toBe(true);
+    if (!breakShot.valid) return;
+    const after = breakShot.nextState as OnlinePoolMatchState;
+    expect(after.pool.phase).not.toBe('moving');
+    const ball1Before = start.pool.balls.find((b) => b.number === 1)!;
+    const ball1After = after.pool.balls.find((b) => b.number === 1)!;
+    expect(
+      ball1After.pocketed ||
+        Math.hypot(ball1After.x - ball1Before.x, ball1After.y - ball1Before.y) > 2,
+    ).toBe(true);
   });
 });
