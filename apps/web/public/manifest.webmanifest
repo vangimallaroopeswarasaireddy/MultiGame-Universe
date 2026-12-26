@@ -1,0 +1,20 @@
+{
+  "name": "MultiGame Universe",
+  "short_name": "MultiGame",
+  "description": "14 playable games across Web and Android with live multiplayer lobbies, leaderboards, and Guest + Google + Email accounts.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080B14",
+  "theme_color": "#080B14",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds & caches
+dist/
+build/
+.turbo/
+.expo/
+*.tsbuildinfo
+coverage/
+
+# Android local artifacts
+apps/mobile/android/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Environment & secrets (never commit real values)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+client_secret_*.json
+
+# Playwright artifacts
+playwright-report/
+test-results/
+
+# OS / Editor / Local Agent Tooling
+.DS_Store
+Thumbs.db
+*.log
+.agents/
+.antigravity/
+.vscode/

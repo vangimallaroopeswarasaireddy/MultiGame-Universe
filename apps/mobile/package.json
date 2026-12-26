@@ -1,0 +1,37 @@
+{
+  "name": "@multigame/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start --android",
+    "android": "expo start --android",
+    "config:check": "node -e \"const cfg = require('./app.json').expo; if (!Array.isArray(cfg.platforms) || cfg.platforms.length !== 1 || cfg.platforms[0] !== 'android' || cfg.ios) { console.error('Invalid platform config: Android ONLY required.'); process.exit(1); } console.log('Android-only Expo configuration verified.');\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('.expo',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^14.1.0",
+    "@multigame/api-client": "workspace:*",
+    "@multigame/design-system": "workspace:*",
+    "@multigame/game-engines": "workspace:*",
+    "@multigame/game-ui": "workspace:*",
+    "@multigame/shared": "workspace:*",
+    "@react-navigation/bottom-tabs": "^7.2.0",
+    "@react-navigation/native": "^7.0.14",
+    "@react-navigation/native-stack": "^7.2.0",
+    "expo": "~53.0.0",
+    "expo-auth-session": "~6.1.5",
+    "expo-crypto": "~14.1.5",
+    "expo-secure-store": "~14.2.3",
+    "expo-status-bar": "~2.2.3",
+    "expo-web-browser": "~14.1.6",
+    "react": "19.0.0",
+    "react-native": "0.79.2",
+    "react-native-safe-area-context": "5.4.0",
+    "react-native-screens": "~4.10.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.10"
+  }
+}

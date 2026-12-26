@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "MultiGame Universe",
+    "slug": "multigame-universe",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "scheme": "multigameuniverse",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#080B14",
+    "splash": {
+      "backgroundColor": "#080B14",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "com.multigameuniverse.app",
+      "backgroundColor": "#080B14",
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "backgroundColor": "#080B14"
+      },
+      "permissions": ["INTERNET"]
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#080B14",
+      "barStyle": "light-content"
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#101626",
+      "barStyle": "light-content"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser"
+    ]
+  }
+}

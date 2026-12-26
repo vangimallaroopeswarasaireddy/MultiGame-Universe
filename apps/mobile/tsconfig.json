@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-native",
+    "lib": ["ES2022"],
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node"],
+    "paths": {
+      "@multigame/shared": ["../../packages/shared/src/index.ts"],
+      "@multigame/design-system": ["../../packages/design-system/src/index.ts"],
+      "@multigame/api-client": ["../../packages/api-client/src/index.ts"],
+      "@multigame/game-engines": ["../../packages/game-engines/src/index.ts"],
+      "@multigame/game-ui": ["../../packages/game-ui/src/index.ts"]
+    }
+  },
+  "include": ["index.ts", "App.tsx", "src/**/*.ts", "src/**/*.tsx"]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@multigame/database",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@multigame/shared": "workspace:*",
+    "@prisma/client": "^6.4.1"
+  },
+  "devDependencies": {
+    "prisma": "^6.4.1",
+    "tsx": "^4.19.3"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "scripts": {
+    "build": "node scripts/run-prisma.cjs generate && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:generate": "node scripts/run-prisma.cjs generate",
+    "db:migrate": "node scripts/run-prisma.cjs migrate dev",
+    "db:deploy": "node scripts/run-prisma.cjs migrate deploy",
+    "db:push": "node scripts/run-prisma.cjs db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "node scripts/run-prisma.cjs studio",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

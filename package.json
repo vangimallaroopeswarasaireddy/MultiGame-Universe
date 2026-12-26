@@ -1,0 +1,47 @@
+{
+  "name": "multigame-universe",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.11.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "dev:web": "pnpm --filter @multigame/web dev",
+    "dev:api": "pnpm --filter @multigame/api dev",
+    "dev:mobile": "pnpm --filter @multigame/mobile start",
+    "build": "turbo run build",
+    "build:web": "pnpm --filter @multigame/web build",
+    "build:api": "pnpm --filter @multigame/api build",
+    "lint": "eslint .",
+    "typecheck": "turbo run typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "pnpm --filter @multigame/database db:generate",
+    "db:migrate": "pnpm --filter @multigame/database db:migrate",
+    "db:deploy": "pnpm --filter @multigame/database db:deploy",
+    "db:seed": "pnpm --filter @multigame/database db:seed",
+    "db:studio": "pnpm --filter @multigame/database db:studio",
+    "check:android": "pnpm --filter @multigame/mobile config:check",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "turbo": "^2.4.4",
+    "typescript": "~5.7.3",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.0.0",
+      "react-dom": "19.0.0"
+    }
+  }
+}

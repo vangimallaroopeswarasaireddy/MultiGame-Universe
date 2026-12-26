@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: multigame-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: multigame
+      POSTGRES_PASSWORD: change_me_local_only
+      POSTGRES_DB: multigame_universe
+    ports:
+      - "5432:5432"
+    volumes:
+      - multigame_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multigame -d multigame_universe"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: multigame-redis
+    ports:
+      - "6379:6379"
+    profiles:
+      - cache
+
+volumes:
+  multigame_pgdata:

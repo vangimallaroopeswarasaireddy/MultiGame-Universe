@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: multigame
+          POSTGRES_PASSWORD: ci_local_password_only
+          POSTGRES_DB: multigame_universe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://multigame:ci_local_password_only@localhost:5432/multigame_universe?schema=public
+      DIRECT_URL: postgresql://multigame:ci_local_password_only@localhost:5432/multigame_universe?schema=public
+      SESSION_SECRET: ci_only_session_secret_placeholder_32_chars
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Verify Android-only Expo configuration
+        run: pnpm check:android
+
+      - name: Build all packages and apps
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Apply Prisma migrations and seed 10 games
+        run: |
+          pnpm db:deploy
+          pnpm db:seed
+
+      - name: Run unit, platform-restriction, and API tests
+        run: pnpm test
